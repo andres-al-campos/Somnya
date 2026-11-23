@@ -1,6 +1,6 @@
 # History
 
-Updated 2026-11-02 11:00, at 0.4.
+Updated 2026-11-22 23:45, at 0.4.
 
 Every recorded night, newest first, and a way to get them off the phone for
 analysis.
@@ -68,6 +68,11 @@ and check the files land on the Mac.
   phone or the Mac restarting is unverified; if Sync says it can't reach the
   folder, opening the share once in Files reconnects it, and choosing the
   folder again is the fallback.
+- Resolving that bookmark waits on the network while the Mac is asleep, so it
+  only happens off the main thread, when Sync is tapped
+  (`tests/bookmark-off-main.sh`). The menu shows the folder's name, saved when
+  it was picked. Resolved on the main thread as History opened, it made the
+  History button do nothing for a while.
 
 - Export is JSON only. A CSV writer for the 30-second windows exists in the
   code but nothing calls it.

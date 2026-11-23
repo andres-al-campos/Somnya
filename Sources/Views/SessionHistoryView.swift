@@ -12,7 +12,7 @@ struct SessionHistoryView: View {
     @State private var isExporting = false
     @State private var syncProgress: String?
     @State private var syncResult: String?
-    @State private var syncFolderName: String?
+    @State private var syncFolderName: String? = FolderSync.folderName()
     @State private var isPickingSyncFolder = false
 
     /// `sheet(item:)` wrapper — driving presentation off the payload avoids the empty-panel race where
@@ -108,7 +108,7 @@ struct SessionHistoryView: View {
         .sheet(item: $exportItem) { item in
             ShareSheet(items: [item.url])
         }
-        .onAppear { syncFolderName = FolderSync.folder()?.lastPathComponent }
+        .task { if syncFolderName == nil { syncFolderName = await FolderSync.backfillFolderName() } }
         .fileImporter(isPresented: $isPickingSyncFolder, allowedContentTypes: [.folder]) { result in
             do {
                 let url = try result.get()

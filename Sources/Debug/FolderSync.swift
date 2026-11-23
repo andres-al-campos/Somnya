@@ -11,17 +11,39 @@ import UIKit
 @MainActor
 enum FolderSync {
     private static let bookmarkKey = "syncFolderBookmark"
+    private static let nameKey = "syncFolderName"
+
+    /// The picked folder's name, for the menu. Saved when the folder is picked, because resolving the
+    /// bookmark to learn it can wait on the network: on the main thread that held History closed.
+    static func folderName() -> String? {
+        UserDefaults.standard.string(forKey: nameKey)
+    }
+
+    /// The name for a folder picked before the name was saved, looked up once off the main thread.
+    static func backfillFolderName() async -> String? {
+        if let name = folderName() { return name }
+        guard UserDefaults.standard.data(forKey: bookmarkKey) != nil,
+              let url = await Task.detached(operation: { resolve() }).value else { return nil }
+        UserDefaults.standard.set(url.lastPathComponent, forKey: nameKey)
+        return url.lastPathComponent
+    }
 
     /// The folder picked last time, or nil if none was picked or its bookmark no longer resolves.
-    static func folder() -> URL? {
+    /// Can wait on the network (an SMB share that's asleep), so it runs off the main thread.
+    nonisolated private static func resolve() -> URL? {
         guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) else { return nil }
-        if stale { try? setFolder(url) }
+        if stale { try? saveBookmark(url) }
         return url
     }
 
     static func setFolder(_ url: URL) throws {
+        try saveBookmark(url)
+        UserDefaults.standard.set(url.lastPathComponent, forKey: nameKey)
+    }
+
+    nonisolated private static func saveBookmark(_ url: URL) throws {
         guard url.startAccessingSecurityScopedResource() else { throw SyncError.noAccess }
         defer { url.stopAccessingSecurityScopedResource() }
         let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -31,8 +53,19 @@ enum FolderSync {
     /// Write every night the folder doesn't have yet, one at a time — serializing them all up front
     /// would hold the whole backlog (tens of MB a night) in memory at once. Returns how many were written.
     static func sync(_ sessions: [SleepSession], progress: (Int, Int) -> Void) async throws -> Int {
-        guard let folder = folder() else { throw SyncError.noFolder }
-        guard folder.startAccessingSecurityScopedResource() else { throw SyncError.unreachable }
+        guard UserDefaults.standard.data(forKey: bookmarkKey) != nil else { throw SyncError.noFolder }
+        // Off the main thread, so the progress overlay paints while an asleep Mac keeps it waiting.
+        let opened: Result<(URL, Set<String>), SyncError> = await Task.detached(priority: .userInitiated) {
+            guard let folder = resolve(), folder.startAccessingSecurityScopedResource() else {
+                return .failure(.unreachable)
+            }
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
+                folder.stopAccessingSecurityScopedResource()
+                return .failure(.unreachable)
+            }
+            return .success((folder, Set(names)))
+        }.value
+        let (folder, present) = try opened.get()
         defer { folder.stopAccessingSecurityScopedResource() }
 
         // iOS suspends the app soon after the screen locks or it's left, and a write over SMB stops
@@ -52,12 +85,6 @@ enum FolderSync {
             if grace != .invalid { app.endBackgroundTask(grace) }
         }
 
-        let present: Set<String>
-        do {
-            present = Set(try FileManager.default.contentsOfDirectory(atPath: folder.path))
-        } catch {
-            throw SyncError.unreachable
-        }
         // The Mac compresses its archive (scripts/compress-sessions.sh), so a night there as
         // .json.gz is already synced; copying it again would bring back a night stripped of its raw streams.
         let missing = sessions.filter {
