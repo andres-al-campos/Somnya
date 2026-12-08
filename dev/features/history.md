@@ -1,6 +1,6 @@
 # History
 
-Updated 2026-11-22 23:45, at 0.4.
+Updated 2026-12-08 11:09, at 0.4.
 
 Every recorded night, newest first, and a way to get them off the phone for
 analysis.
@@ -64,10 +64,12 @@ and check the files land on the Mac.
   raw streams. Sync at least monthly to keep the Mac's archive whole.
 - Dropping the streams doesn't shrink the database file; the space is reused
   by later nights, so it stops growing instead.
-- The sync folder is a security-scoped bookmark. Whether it survives the
-  phone or the Mac restarting is unverified; if Sync says it can't reach the
-  folder, opening the share once in Files reconnects it, and choosing the
-  folder again is the fallback.
+- The sync folder is a security-scoped bookmark into the Files connection.
+  Turning the phone off and on dropped that connection (Dec 2026): the server
+  had to be connected again in Files and the folder set up again. If Sync says
+  it can't reach the folder, opening the share once in Files reconnects it;
+  after re-adding the server, choose the folder again. Whether a Mac restart
+  does the same is unverified.
 - Resolving that bookmark waits on the network while the Mac is asleep, so it
   only happens off the main thread, when Sync is tapped
   (`tests/bookmark-off-main.sh`). The menu shows the folder's name, saved when
