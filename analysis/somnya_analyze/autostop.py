@@ -43,25 +43,66 @@ def off_surface(df: pd.DataFrame) -> np.ndarray:
     return ~((dgrav < SURFACE_DGRAV) & (gyro < SURFACE_GYRO))
 
 
+FREE_FALL_G = 0.8        # same thresholds as FallDetector
+FREE_FALL_SAMPLES = 4
+IMPACT_G = 2.5
+IMPACT_WITHIN_SAMPLES = 16
+SET_DOWN_MIN = 2.0
+
+
+def fall_landing(envelope, hz: float) -> float | None:
+    """Seconds into the window where the phone landed after free fall, or None. The app's
+    `FallDetector.landing`."""
+    run = 0
+    for i, v in enumerate(envelope):
+        run = run + 1 if v >= FREE_FALL_G else 0
+        if run < FREE_FALL_SAMPLES:
+            continue
+        for j in range(i, min(len(envelope), i + 1 + IMPACT_WITHIN_SAMPLES)):
+            if envelope[j] >= IMPACT_G:
+                return j / hz
+    return None
+
+
 def night_end(df: pd.DataFrame, *, armed_min=120.0, off_min=1.0, settle_min=5.0, wait_min=15.0, rest_min=120.0,
               moved_bar=0.6) -> float | None:
     """Where the app's PickupDetector ends the night: a pickup stands only if the phone doesn't
     settle again within `wait_min`, or settles and then feels no movement for `rest_min`. None if it
-    never decides, which includes every night slept on after a pickup."""
+    never decides, which includes every night slept on after a pickup. After a fall off the bed the
+    floor's stillness never ends it: the next pickup, judged like any other, does."""
     off = off_surface(df)
     mins = df["minutes"].to_numpy(dtype=float)
     act = df["accel_activity_count"].to_numpy(dtype=float)
     w = float(df["window_seconds"].iloc[0]) / 60.0 if "window_seconds" in df.columns else 0.5
+    hz = float(df.attrs.get("config", {}).get("accel_envelope_hz", 32.0))
+    envs = df["accel_envelope"] if "accel_envelope" in df.columns else None
     span = max(1, int(round(off_min / w)))
     on_total = still = 0.0
     run: list[float] = []
     pickup = settled = last_move = None
+    fell = floor_until = None
+    floor_rested = False
     for i in range(len(df)):
         if off[i]:
             run.append(mins[i]); still = 0.0
         else:
             on_total += w; still += w; run = []
-        if on_total < armed_min:
+        env = envs.iloc[i] if envs is not None else None
+        landing = fall_landing(env, hz) if isinstance(env, (list, np.ndarray)) and len(env) else None
+        if landing is not None and mins[i] - mins[0] >= SET_DOWN_MIN and (pickup is None or settled is not None):
+            fell, floor_until, floor_rested = mins[i] + landing / 60.0, None, False
+            pickup = settled = last_move = None
+            run = []
+            continue
+        if fell is not None and floor_until is None:
+            if not off[i]:
+                floor_rested = True
+            if not floor_rested:
+                run = []
+            if len(run) < span:
+                continue
+            floor_until = run[0]
+        if on_total < armed_min and floor_until is None:
             continue
         if len(run) >= span and (pickup is None or settled is not None):
             pickup, settled, last_move = run[0], None, None

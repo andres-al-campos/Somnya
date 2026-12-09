@@ -15,6 +15,8 @@ struct PickupDetector {
         let gravity: (x: Double, y: Double, z: Double)?
         let gyro: Double
         let activity: Double
+        /// When the phone landed after falling, if it fell in this window (`FallDetector`).
+        var landing: Date? = nil
     }
 
     /// Gravity moved or the gyro was busy: the same bars as `classify_phone_state`.
@@ -34,6 +36,8 @@ struct PickupDetector {
     /// No movement for this long after settling means nobody's there. Back-to-sleep mornings went up
     /// to 62 min between movements. Too long only records a little extra, which is then trimmed.
     static let restSeconds: Double = 120 * 60
+    /// A fall this soon after the start is the phone being dropped onto the bed to start.
+    static let setDownSeconds: Double = 2 * 60
 
     private var lastGravity: (Double, Double, Double)?
     private var onBedSeconds: Double = 0
@@ -42,6 +46,13 @@ struct PickupDetector {
     private var pickup: Date?
     private var settled: Date?
     private var lastMovementEnd: Date?
+    private var firstStart: Date?
+    private var floorRested = false
+
+    /// When the phone fell off the bed, and when it was next picked up (nil while it's still on
+    /// the floor). Nothing in between measured the sleeper.
+    private(set) var fellAt: Date?
+    private(set) var floorUntil: Date?
 
     /// Where the night should end if it's stopped now, when that's earlier than now: the pickup, if
     /// nothing has moved since.
@@ -65,7 +76,31 @@ struct PickupDetector {
             stillSeconds += r.seconds
             offRun.removeAll()
         }
-        guard onBedSeconds >= Self.armedSeconds else { return nil }
+        if firstStart == nil { firstStart = r.start }
+
+        // A fall off the bed. Still lying on the floor afterwards says nothing about the sleeper, so
+        // it mustn't end the night the way a phone left still after a pickup does: the night goes
+        // on until the phone is next picked up, and that pickup is judged like any other. A fall
+        // while a pickup is pending is the phone dropped from the hand, which changes nothing.
+        if let landing = r.landing, landing.timeIntervalSince(firstStart!) >= Self.setDownSeconds,
+           pickup == nil || settled != nil {
+            fellAt = landing
+            floorUntil = nil
+            floorRested = false
+            pickup = nil
+            settled = nil
+            lastMovementEnd = nil
+            offRun.removeAll()
+            return nil
+        }
+        if fellAt != nil, floorUntil == nil {
+            if !off { floorRested = true }
+            // The fall's own tumbling isn't the pickup: wait for it to come to rest on the floor.
+            if !floorRested { offRun.removeAll() }
+            guard offRun.count >= Self.offWindows else { return nil }
+            floorUntil = offRun.first
+        }
+        guard onBedSeconds >= Self.armedSeconds || floorUntil != nil else { return nil }
 
         // A pickup, or another one after settling.
         if offRun.count >= Self.offWindows, pickup == nil || settled != nil {
