@@ -101,7 +101,7 @@ final class SessionAnalysisCache {
     /// rate also when a pruned night has nothing left to recompute it from. Not saved or inserted for a
     /// night still recording, which will gain windows.
     static func refresh(_ session: SleepSession, in context: ModelContext) -> SessionAnalysisCache {
-        let windows = session.windows.sorted { $0.startTime < $1.startTime }
+        let windows = session.measuredWindows
         let old = session.analysisCache
         let fresh = old.flatMap { $0.isStale ? nil : $0 }
         let heart: Heartbeat.Track

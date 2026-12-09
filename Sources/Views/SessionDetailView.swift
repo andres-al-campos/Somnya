@@ -21,7 +21,7 @@ struct SessionDetailView: View {
     @State private var analysis: Analysis?
 
     private var windows: [SensorWindow] {
-        session.windows.sorted { $0.startTime < $1.startTime }
+        session.measuredWindows
     }
 
     /// When the user fell asleep (durable onset) — from the cached bundle once ready.

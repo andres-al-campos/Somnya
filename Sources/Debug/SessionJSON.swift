@@ -22,6 +22,9 @@ enum SessionJSON {
                 // UTC offset (seconds) at capture, so timestamps can render in the local clock the
                 // night was recorded in. nil on pre-feature sessions.
                 "utc_offset_seconds": session.utcOffsetSeconds as Any,
+                "end_reason": session.endReasonRaw as Any,
+                "floor_start": session.floorStart.map { iso.string(from: $0) } as Any,
+                "floor_end": session.floorEnd.map { iso.string(from: $0) } as Any,
             ],
             // Embed the capture config so the file is self-interpreting later.
             "config": [

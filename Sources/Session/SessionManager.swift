@@ -238,6 +238,10 @@ final class SessionManager: ObservableObject {
 
         session.endTime = endTime
         session.endReason = endReason
+        if let fell = pickup.fellAt, fell < endTime {
+            session.floorStart = fell
+            session.floorEnd = pickup.floorUntil.flatMap { $0 < endTime ? $0 : nil }
+        }
         deleteWindows(after: endTime)
         do {
             try context.save()
@@ -283,6 +287,8 @@ extension PickupDetector.Reading {
         if let x = w.gravityX, let y = w.gravityY, let z = w.gravityZ { gravity = (x, y, z) }
         self.init(start: w.startTime, seconds: w.windowSeconds, gravity: gravity,
                   gyro: w.gyroMean ?? w.gyroEnvelope.flatMap { $0.isEmpty ? nil : $0.reduce(0, +) / Double($0.count) } ?? 0,
-                  activity: w.accelActivityCount)
+                  activity: w.accelActivityCount,
+                  landing: w.accelSamples.flatMap { FallDetector.landing(in: $0, hz: SomnyaConfig.accelEnvelopeHz) }
+                      .map { w.startTime.addingTimeInterval($0) })
     }
 }

@@ -81,6 +81,11 @@ final class SleepSession {
     /// which are written as UTC — can be shown in the LOCAL clock the night was actually recorded in.
     /// Captured automatically from TimeZone.current; nil on sessions recorded before this was added.
     var utcOffsetSeconds: Int?
+    /// When the phone fell off the bed (`FallDetector`) and when it was next picked up; nil end if
+    /// the night ended with it still on the floor. A phone on the floor can't feel the sleeper, so
+    /// the windows in between measure nothing and the night's analyses leave them out.
+    var floorStart: Date?
+    var floorEnd: Date?
 
     @Relationship var day: SleepDay?
     @Relationship(deleteRule: .cascade, inverse: \SensorWindow.session)
@@ -108,6 +113,15 @@ final class SleepSession {
     var wasRecovered: Bool { endReason == .recovered }
 
     var isActive: Bool { endTime == nil }
+
+    /// The windows that measured the sleeper, in order: all of them but those from the fall until
+    /// the phone was picked up off the floor. Every analysis of the night reads these.
+    var measuredWindows: [SensorWindow] {
+        let sorted = windows.sorted { $0.startTime < $1.startTime }
+        guard let from = floorStart else { return sorted }
+        let to = floorEnd ?? .distantFuture
+        return sorted.filter { $0.startTime.addingTimeInterval($0.windowSeconds) <= from || $0.startTime >= to }
+    }
 
     var duration: TimeInterval {
         (endTime ?? Date()).timeIntervalSince(startTime)
