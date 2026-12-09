@@ -83,7 +83,7 @@ struct NightView: View {
             }
             Text(subline(n)).font(Theme.font(.subheadline)).foregroundStyle(Theme.text2)
             times(n).padding(.top, 10)
-            NightStrip(night: n).padding(.top, 4)
+            NightStrip(night: n, floor: floorMinutes(n)).padding(.top, 4)
             if let fell = session.floorStart {
                 Text("Phone on the floor \(Fmt.clock(fell))–\((session.floorEnd ?? session.endTime).map(Fmt.clock) ?? "end"), not measured")
                     .font(Theme.font(.footnote)).foregroundStyle(Theme.text3)
@@ -96,6 +96,14 @@ struct NightView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.cardPadding)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+    }
+
+    /// The floor time after a fall, in minutes from the start of the night.
+    private func floorMinutes(_ n: NightReport) -> ClosedRange<Double>? {
+        guard let from = session.floorStart else { return nil }
+        let to = session.floorEnd ?? session.endTime ?? from
+        let a = from.timeIntervalSince(n.start) / 60, b = to.timeIntervalSince(n.start) / 60
+        return a <= b ? a...b : nil
     }
 
     private func times(_ n: NightReport) -> some View {
@@ -349,6 +357,9 @@ private struct WeekStrip: View {
 /// the longest still stretch as the brightest part, and each movement as a dot.
 private struct NightStrip: View {
     let night: NightReport
+    /// Floor time after a fall, striped: the usual mark for "no data", and unlike the plain bar it
+    /// can't be read as lying awake in bed.
+    var floor: ClosedRange<Double>? = nil
     var body: some View {
         VStack(spacing: 6) {
             Canvas { ctx, size in
@@ -357,6 +368,20 @@ private struct NightStrip: View {
                 let barY: CGFloat = 14, barH: CGFloat = 18
                 let bar = CGRect(x: 3, y: barY, width: size.width - 6, height: barH)
                 ctx.fill(Path(roundedRect: bar, cornerRadius: barH / 2), with: .color(Theme.raised))
+                if let floor {
+                    let r = CGRect(x: x(floor.lowerBound), y: barY,
+                                   width: max(x(floor.upperBound) - x(floor.lowerBound), 2), height: barH)
+                    var striped = ctx
+                    striped.clip(to: Path(roundedRect: r, cornerRadius: barH / 2))
+                    var lines = Path()
+                    var sx = r.minX - barH
+                    while sx < r.maxX {
+                        lines.move(to: CGPoint(x: sx, y: r.maxY))
+                        lines.addLine(to: CGPoint(x: sx + barH, y: r.minY))
+                        sx += 6
+                    }
+                    striped.stroke(lines, with: .color(Theme.text3), lineWidth: 2.5)
+                }
                 if let s = night.settleMinutes {
                     let e = night.wake?.minute ?? total
                     let r = CGRect(x: x(s), y: barY, width: max(x(e) - x(s), 2), height: barH)
