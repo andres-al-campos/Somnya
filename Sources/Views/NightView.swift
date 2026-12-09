@@ -84,6 +84,10 @@ struct NightView: View {
             Text(subline(n)).font(Theme.font(.subheadline)).foregroundStyle(Theme.text2)
             times(n).padding(.top, 10)
             NightStrip(night: n).padding(.top, 4)
+            if let fell = session.floorStart {
+                Text("Phone on the floor \(Fmt.clock(fell))–\((session.floorEnd ?? session.endTime).map(Fmt.clock) ?? "end"), not measured")
+                    .font(Theme.font(.footnote)).foregroundStyle(Theme.text3)
+            }
             Text(Measure.differenceSentence(night: n, before: before))
                 .font(Theme.font(.body))
                 .foregroundStyle(Theme.text1)
