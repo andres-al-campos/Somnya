@@ -1,6 +1,6 @@
 # Tracking a night
 
-Updated 2026-11-03 18:22, at 0.4.
+Updated 2026-12-08 18:31, at 0.4.
 
 Start tracking at bedtime with the phone on the mattress, and stop it in the
 morning. Somnya records movement, breathing and heartbeat in 30-second windows
@@ -37,6 +37,17 @@ overnight, with the screen locked.
   went from 8 to 2. The 5 minutes are the owner's; 15 minutes and 2 hours are
   guesses from a dozen mornings with up to 62 min between movements.
   `tests/pickup-detector.sh` checks the morning cases.
+- **A fall off the bed waits for the pickup**: free fall (the gravity-removed
+  accel near 1 g for 0.125 s) then an impact over 2.5 g within half a second
+  marks a fall. On the floor the phone can't feel the sleeper, so its
+  stillness no longer ends the night: the next pickup does, judged like any
+  other pickup, and the time between is saved as floor time, which the
+  night's analyses leave out and the night view shows as "Phone on the floor
+  …, not measured". Why: a fall at 5:40 on 8 Dec ended the night there and
+  deleted the rest, though the owner slept until 7:40. On 37 nights the rule
+  fired only on the one real fall (5 Dec); the barometer drifted more within
+  two minutes than a bed is high. `tests/fall-detector.sh` checks the two
+  recorded falls and two hard pickups.
 - **An alarm doesn't end capture**: an alarm or call stops the microphone, and
   with nothing recording iOS suspends the app about half a minute later. 15
   nights ended that way, most at 7:35. The app now restarts the mic when the
@@ -67,6 +78,11 @@ short-recording prompt.
 By hand only: a real night on the phone, then its detail.
 
 ## Gotchas
+
+- A fall in the first 2 minutes is taken for the phone being dropped onto the
+  bed to start, so a staged fall test has to wait 2 minutes after Start. A
+  phone that lands face up at its bed angle shows almost no tilt change; only
+  the accel envelope sees the fall.
 
 - Overnight capture depends on the `audio` background mode keeping the app
   alive with the screen locked (see `AGENTS.md`). If a night records nothing,
