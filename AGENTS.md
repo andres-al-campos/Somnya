@@ -5,7 +5,7 @@ phone on the mattress measured overnight, with nothing guessed and nothing
 leaving the phone.
 
 What a user can do, and the checks for each, are in `dev/features/`. The
-walled_garden `AGENTS.md` Principles hold here too.
+_walled_garden `AGENTS.md` Principles hold here too.
 
 Somnya is a work in progress, so it has no Principles of its own yet. When it
 settles, the first candidate is the README's "one rule": report what was
@@ -67,8 +67,8 @@ no attached binary. To release: bump the version there, commit, push, run it.
 
 ## build.sh is generated
 
-`build.sh` comes from `walled_garden/_template/ios-build.sh`. A bug in it is a bug
-in the template: fix it there and run `walled_garden/_template/sync-build-scripts.sh`,
+`build.sh` comes from `_walled_garden/_template/ios-build.sh`. A bug in it is a bug
+in the template: fix it there and run `_walled_garden/_template/sync-build-scripts.sh`,
 rather than patching this copy and letting the three projects drift apart again.
 `sync-build-scripts.sh --check` reports drift without writing.
 

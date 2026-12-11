@@ -1,8 +1,8 @@
 #!/bin/bash
 # Build Somnya.app, sign it with your Apple ID, and install to your iPhone.
 #
-# GENERATED from walled_garden/_template/ios-build.sh — edit that and re-run
-# walled_garden/_template/sync-build-scripts.sh, or the next sync overwrites this file.
+# GENERATED from _walled_garden/_template/ios-build.sh — edit that and re-run
+# _walled_garden/_template/sync-build-scripts.sh, or the next sync overwrites this file.
 # It is committed here anyway so the project stays standalone: each of these is
 # its own repo, and a script sourced from a shared parent would be missing from
 # every clone.
