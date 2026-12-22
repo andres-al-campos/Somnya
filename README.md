@@ -1,4 +1,16 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="">
+
 # Somnya
+
+**Measure your sleep instead of scoring it.**
+
+<a href="#build--install"><img src="docs/build.svg" height="52" alt="Build it for iPhone"></a>
+
+Free and open source
+
+</div>
 
 An on-device iPhone sleep tracker. It listens and senses overnight to detect movement,
 breathing, and heartbeat, and reports what it actually measured instead of inventing a
