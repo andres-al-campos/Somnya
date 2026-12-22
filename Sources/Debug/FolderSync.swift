@@ -10,7 +10,7 @@ import UIKit
 /// back on the next sync.
 @MainActor
 enum FolderSync {
-    private static let bookmarkKey = "syncFolderBookmark"
+    nonisolated private static let bookmarkKey = "syncFolderBookmark"
     private static let nameKey = "syncFolderName"
 
     /// The picked folder's name, for the menu. Saved when the folder is picked, because resolving the
