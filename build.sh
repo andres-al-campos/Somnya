@@ -161,6 +161,10 @@ XCB_ARGS=(
     -destination 'generic/platform=iOS'
     -derivedDataPath "$DERIVED_DATA"
     -allowProvisioningUpdates
+    # With the debug dylib on, Xcode links the app's code and a launcher stub, and
+    # both write the same dependency file. A relink with no recompile (a weekly
+    # renewal) can leave the stub's, and the app's Shortcuts actions get dropped.
+    ENABLE_DEBUG_DYLIB=NO
     build
 )
 
@@ -207,6 +211,18 @@ fi
 APP_PATH="$DERIVED_DATA/Build/Products/Debug-iphoneos/$APP_NAME.app"
 if [ ! -d "$APP_PATH" ]; then
     echo "error: .app not found at $APP_PATH. Re-run with -v to see full xcodebuild output."
+    exit 1
+fi
+
+# xcodebuild only warns when it drops an app's Shortcuts actions, and installing
+# that build breaks every automation that uses them.
+if grep -rqE ':.*[^A-Za-z]AppIntent([^A-Za-z]|$)' --include='*.swift' Sources \
+    && [ ! -d "$APP_PATH/Metadata.appintents" ]; then
+    echo "error: the build has no Shortcuts actions (Metadata.appintents is missing), so"
+    echo "       automations that use $APP_NAME would fail with \"Unknown Action\"."
+    echo "       Nothing was installed. Move $DERIVED_DATA to the"
+    echo "       Trash and re-run ./build.sh. If it happens again, run ./build.sh -v and"
+    echo "       look for \"Metadata extraction\"."
     exit 1
 fi
 
