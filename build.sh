@@ -165,18 +165,24 @@ XCB_ARGS=(
     # both write the same dependency file. A relink with no recompile (a weekly
     # renewal) can leave the stub's, and the app's Shortcuts actions get dropped.
     ENABLE_DEBUG_DYLIB=NO
+    # A warning is an error. The compiler has to be the one to fail: it doesn't
+    # repeat a warning for a file it skips, so a second run would look clean.
+    SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+    GCC_TREAT_WARNINGS_AS_ERRORS=YES
     build
 )
 
 BUILD_STATUS=0
 if [ "$VERBOSE" = "1" ]; then
-    xcodebuild "${XCB_ARGS[@]}" || BUILD_STATUS=$?
+    set -o pipefail
+    if xcodebuild "${XCB_ARGS[@]}" 2>&1 | tee "$DERIVED_DATA/build.log"; then :; fi
+    BUILD_STATUS=${PIPESTATUS[0]}
 elif command -v xcbeautify >/dev/null 2>&1; then
     set -o pipefail
     # An `if` condition is exempt from `set -e`, so a failed build reaches the check
     # below instead of aborting here. PIPESTATUS must be read on the very next line:
     # any intervening command (`|| true` included) resets it.
-    if xcodebuild "${XCB_ARGS[@]}" | xcbeautify; then :; fi
+    if xcodebuild "${XCB_ARGS[@]}" 2>&1 | tee "$DERIVED_DATA/build.log" | xcbeautify; then :; fi
     BUILD_STATUS=${PIPESTATUS[0]}
 else
     set -o pipefail
@@ -211,6 +217,18 @@ fi
 APP_PATH="$DERIVED_DATA/Build/Products/Debug-iphoneos/$APP_NAME.app"
 if [ ! -d "$APP_PATH" ]; then
     echo "error: .app not found at $APP_PATH. Re-run with -v to see full xcodebuild output."
+    exit 1
+fi
+
+# Xcode's other tools have no warnings-as-errors setting, so their warnings are
+# read from the log. Removing the .app makes the next run repeat those steps, so
+# running it again can't get past the warning.
+if grep -E '(^|[^[:alnum:]])warning: ' "$DERIVED_DATA/build.log" > "$DERIVED_DATA/warnings.log"; then
+    rm -rf "$APP_PATH"
+    echo "error: the build gave warnings, and a warning counts as an error. Nothing was installed."
+    sort -u "$DERIVED_DATA/warnings.log" | sed 's/^/       /'
+    echo "       Fix what each line names, then re-run ./build.sh."
+    echo "       Full log: $DERIVED_DATA/build.log"
     exit 1
 fi
 
